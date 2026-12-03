@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca Estácio Santos – Empréstimos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style>
+:root{--navy:#0a2e6e;--red:#d71f3a;--ok:#16794f;--bg:#eef2f7;--card:#fff;--ink:#16202e;--mut:#5c6b80;--line:#d5dde8}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 'IBM Plex Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:6px;padding:9px 14px;background:var(--navy);color:#fff;font-weight:500}
+button.sec{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+button.del{background:#fff;color:var(--red);border:1px solid var(--red);padding:5px 9px}
+button.sm{padding:5px 9px;font-size:13px}
+:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+input,select{padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:3px}
+header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:16px;padding:12px 20px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:700;flex:1}
+header h1 small{display:block;font-weight:400;opacity:.75;font-size:12px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;color:#fff;border-radius:6px 6px 0 0}
+nav button.on{background:var(--bg);color:var(--navy)}
+main{max-width:1100px;margin:0 auto;padding:20px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border-left:5px solid var(--navy);padding:10px 14px;border-radius:6px}
+.stat b{font-size:28px;display:block;line-height:1.1}.stat span{color:var(--mut);font-size:13px}
+.stat.r{border-color:var(--red)}.stat.g{border-color:var(--ok)}
+.scan{background:var(--navy);border-radius:10px;padding:18px;color:#fff;margin-bottom:16px}
+.scan input{font-size:24px;padding:14px;border:3px solid #fff;letter-spacing:.06em}
+.scan .row{display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.who{flex:1;min-width:200px}
+#msg{margin-top:10px;padding:10px 12px;border-radius:6px;font-weight:600;display:none}
+#msg.ok{display:block;background:#d9f3e6;color:#0d5236}#msg.er{display:block;background:#fde0e4;color:#8f1226}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font-weight:500;font-size:13px}
+tr.late td{background:#fdecef}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;background:#e3e9f2}
+.tag.l{background:var(--red);color:#fff}.tag.e{background:#fff1cc;color:#7a5400}.tag.d{background:#d9f3e6;color:#0d5236}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+.wrap{overflow-x:auto}
+#login{position:fixed;inset:0;background:var(--navy);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+#login form{background:#fff;border-radius:10px;padding:28px;width:100%;max-width:360px}
+#login h2{margin:0 0 4px;color:var(--navy)}
+#login p{color:var(--mut);margin:0 0 16px}
+#vid{display:none;width:100%;max-width:420px;margin-top:10px;border-radius:8px}
+#labels{display:none}
+@media print{body>*:not(#labels){display:none!important}#labels{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px}.lb{border:1px dashed #999;padding:6px;text-align:center;font-size:11px;break-inside:avoid}.lb svg{width:100%}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <form id="lf">
+    <h2>Biblioteca Estácio Santos</h2>
+    <p id="lt">Digite a senha para entrar.</p>
+    <label for="pw">Senha</label><input id="pw" type="password" autocomplete="current-password" required>
+    <div id="pw2w" style="display:none;margin-top:10px"><label for="pw2">Repita a senha</label><input id="pw2" type="password"></div>
+    <div id="lerr" style="color:var(--red);min-height:22px;margin:8px 0"></div>
+    <button style="width:100%">Entrar</button>
+  </form>
+</div>
+
+<header>
+  <h1>Biblioteca Estácio Santos<small>Controle de empréstimos de equipamentos</small></h1>
+  <nav id="nav">
+    <button data-t="bal" class="on">Balcão</button>
+    <button data-t="eq">Equipamentos</button>
+    <button data-t="us">Usuários</button>
+    <button data-t="hi">Histórico</button>
+    <button data-t="cf">Configurações</button>
+  </nav>
+  <button class="sec" id="out">Sair</button>
+</header>
+
+<main>
+<section id="bal" class="on">
+  <div class="stats" id="stats"></div>
+  <div class="scan">
+    <label for="scan" style="color:#cfe0ff">Escaneie a carteirinha do usuário e depois os equipamentos. Item emprestado lido de novo = devolução.</label>
+    <input id="scan" autocomplete="off" placeholder="Aponte o leitor e escaneie o código">
+    <div class="row">
+      <div class="who" id="who">Nenhum usuário selecionado</div>
+      <button class="sec" id="cam">Usar câmera</button>
+      <button class="sec" id="clr">Limpar usuário</button>
+    </div>
+    <video id="vid" playsinline muted></video>
+    <div id="msg" role="status"></div>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Empréstimos em aberto</h3><div class="wrap"><table id="open"></table></div></div>
+</section>
+
+<section id="eq">
+  <div class="card"><div class="grid">
+    <div><label>Código de barras</label><input id="ec"></div>
+    <div><label>Tipo</label><select id="et"><option>Notebook</option><option>Mouse</option><option>Teclado</option><option>Carregador</option><option>Fone</option><option>Adaptador</option><option>Outro</option></select></div>
+    <div><label>Marca / modelo</label><input id="em"></div>
+    <div><label>Patrimônio</label><input id="ep"></div>
+    <div><label>Estado</label><select id="ee"><option>Bom</option><option>Regular</option><option>Com avaria</option></select></div>
+    <button id="esv">Salvar equipamento</button>
+  </div></div>
+  <div class="card">
+    <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap"><input id="eq-f" placeholder="Buscar equipamento" style="max-width:320px"><button class="sec" id="prt">Imprimir etiquetas</button></div>
+    <div class="wrap"><table id="eqt"></table></div>
+  </div>
+</section>
+
+<section id="us">
+  <div class="card"><div class="grid">
+    <div><label for="ur">RA / matrícula: escaneie a carteirinha</label><input id="ur" placeholder="Aponte o leitor aqui" autocomplete="off"></div>
+    <div><label>Nome</label><input id="un"></div>
+    <div><label>Curso ou setor</label><input id="uc"></div>
+    <button id="usv">Salvar usuário</button>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">
+    <button class="sec" id="ucam">Ler RA com a câmera</button>
+    <button class="sec" id="ugen">Gerar código de barras</button>
+    <svg id="upv" style="max-width:260px;display:none"></svg>
+  </div>
+  <video id="vid2" playsinline muted style="display:none;width:100%;max-width:420px;margin-top:10px;border-radius:8px"></video>
+  </div>
+  <div class="card"><div style="margin-bottom:10px"><button class="sec" id="uprt">Imprimir carteirinhas</button></div><div class="wrap"><table id="ust"></table></div></div>
+</section>
+
+<section id="hi">
+  <div class="card">
+    <div style="margin-bottom:10px"><button class="sec" id="csv">Exportar CSV</button></div>
+    <div class="wrap"><table id="hit"></table></div>
+  </div>
+</section>
+
+<section id="cf">
+  <div class="card"><h3 style="margin-top:0">Regras de empréstimo</h3><div class="grid">
+    <div><label>Prazo de devolução (horas)</label><input id="cp" type="number" min="1"></div>
+    <div><label>Bloquear usuário com atraso</label><select id="cb"><option value="1">Sim</option><option value="0">Não</option></select></div>
+    <button id="csv2">Salvar regras</button>
+  </div></div>
+  <div class="card"><h3 style="margin-top:0">Alterar senha</h3><div class="grid">
+    <div><label>Nova senha (mín. 6 caracteres)</label><input id="np" type="password"></div>
+    <button id="npb">Alterar senha</button>
+  </div></div>
+  <div class="card"><h3 style="margin-top:0">Cópia de segurança</h3>
+    <p style="color:var(--mut);margin-top:0">Os dados ficam salvos no servidor e aparecem em qualquer computador. Mesmo assim, baixe uma cópia de vez em quando. Para trazer dados da versão antiga, use a cópia baixada nela.</p>
+    <button id="bk">Baixar cópia</button> <button class="sec" id="rs">Restaurar cópia</button>
+    <input type="file" id="rf" accept=".json" style="display:none">
+  </div>
+</section>
+</main>
+
+<div id="labels"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let db={items:[],users:[],loans:[],cfg:{prazo:4,bloq:true}};
+/* ---------- Banco de dados no servidor (Netlify Blobs) ---------- */
+const KEY={items:'code',users:'ra',loans:'id'};
+let token='',snap={},busy=0,dirty=false,needSetup=false,q=Promise.resolve();
+async function api(path,opt={}){
+  const r=await fetch('/api/'+path,{...opt,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}});
+  if(r.status===401&&token){showLogin();throw new Error('auth')}
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).erro||r.status);
+  return r.json();
+}
+function takeSnap(){
+  snap={};
+  for(const c in KEY)for(const o of db[c])snap[c+'/'+o[KEY[c]]]=JSON.stringify(o);
+  snap['cfg/main']=JSON.stringify(db.cfg);
+}
+async function load(){
+  const d=await api('data');
+  db={items:d.items,users:d.users,loans:d.loans,cfg:Object.assign({prazo:4,bloq:true},d.cfg||{})};
+  takeSnap();
+}
+async function sync(){
+  const now={};
+  for(const c in KEY)for(const o of db[c])now[c+'/'+o[KEY[c]]]=o;
+  now['cfg/main']=db.cfg;
+  const jobs=[];
+  for(const k in now){
+    const s=JSON.stringify(now[k]);
+    if(snap[k]!==s)jobs.push(api('rec?k='+encodeURIComponent(k),{method:'PUT',body:s}).then(()=>{snap[k]=s}));
+  }
+  for(const k in snap)if(!(k in now))jobs.push(api('rec?k='+encodeURIComponent(k),{method:'DELETE'}).then(()=>{delete snap[k]}));
+  await Promise.all(jobs);
+}
+function net(t){
+  let b=$('#net');
+  if(!b){b=document.createElement('div');b.id='net';b.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#d71f3a;color:#fff;padding:10px;text-align:center;font-weight:600;z-index:8;display:none';document.body.append(b)}
+  b.textContent=t;b.style.display=t?'block':'none';
+}
+function save(){
+  busy++;
+  q=q.then(sync).then(()=>{dirty=false;net('')}).catch(e=>{if(e.message!=='auth'){dirty=true;net('Sem conexão com o servidor. As alterações serão reenviadas automaticamente.')}}).finally(()=>{busy--});
+}
+setInterval(async()=>{
+  if(!token)return;
+  if(dirty&&!busy){save();return}
+  if(busy)return;
+  const a=document.activeElement;
+  try{await load();if(!a||a.id==='scan'||!/INPUT|SELECT/.test(a.tagName))render()}catch(e){}
+},15000);
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('estacio-santos:'+t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const fmt=t=>t?new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'–';
+let cur=null,idle;
+
+/* ---------- Senha e sessão ---------- */
+async function showLogin(){
+  token='';clearTimeout(idle);
+  $('#login').style.display='flex';$('#pw').value='';$('#pw2').value='';$('#lerr').textContent='';
+  try{needSetup=(await (await fetch('/api/status')).json()).setup}
+  catch(e){$('#lerr').textContent='Não foi possível falar com o servidor.'}
+  $('#pw2w').style.display=needSetup?'block':'none';
+  $('#lt').textContent=needSetup?'Primeiro acesso: crie uma senha com pelo menos 6 caracteres.':'Digite a senha para entrar.';
+  $('#pw').focus();
+}
+$('#lf').onsubmit=async e=>{
+  e.preventDefault();const p=$('#pw').value,er=$('#lerr');er.textContent='';
+  if(needSetup){
+    if(p.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+    if(p!==$('#pw2').value){er.textContent='As senhas não são iguais.';return}
+  }
+  try{
+    const r=await fetch('/api/'+(needSetup?'setup':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});
+    const j=await r.json();
+    if(!r.ok){er.textContent=j.erro||'Erro ao entrar.';return}
+    token=j.token;await load();
+  }catch(x){er.textContent='Não foi possível falar com o servidor.';return}
+  $('#login').style.display='none';cur=null;render();startIdle();$('#scan').focus();
+};
+$('#out').onclick=()=>{clearTimeout(idle);showLogin()};
+function startIdle(){clearTimeout(idle);idle=setTimeout(()=>showLogin(),15*60*1000)}
+['click','keydown','mousemove'].forEach(ev=>document.addEventListener(ev,()=>{if($('#login').style.display==='none')startIdle()}));
+
+/* ---------- Abas ---------- */
+$('#nav').onclick=e=>{
+  const t=e.target.dataset.t;if(!t)return;
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(t==='bal')$('#scan').focus();
+  if(t==='us')$('#ur').focus();
+};
+
+/* ---------- Auxiliares ---------- */
+function beep(ok){try{const c=new AudioContext(),o=c.createOscillator();o.frequency.value=ok?880:220;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},ok?120:380)}catch(e){}}
+function msg(t,ok){const m=$('#msg');m.textContent=t;m.className=ok?'ok':'er';beep(ok)}
+const nomeDe=ra=>(db.users.find(u=>u.ra===ra)||{nome:ra}).nome;
+const aberto=code=>db.loans.find(l=>l.code===code&&!l.in);
+const atrasos=ra=>db.loans.filter(l=>l.ra===ra&&!l.in&&l.due<Date.now());
+const statusDe=i=>aberto(i.code)?'Emprestado':i.status;
+
+/* ---------- Leitura de código ---------- */
+function proc(v){
+  v=v.trim();if(!v)return;
+  const it=db.items.find(i=>i.code===v);
+  if(it){
+    const l=aberto(v);
+    if(l){l.in=Date.now();save();msg(`Devolvido: ${it.modelo} (${nomeDe(l.ra)})`,1);render();return}
+    if(it.status!=='Disponível'){msg(`${it.modelo} está em situação "${it.status}".`,0);return}
+    if(!cur){msg('Escaneie primeiro a carteirinha ou o RA do usuário.',0);return}
+    if(db.cfg.bloq&&atrasos(cur).length){msg('Usuário com item em atraso. Empréstimo bloqueado.',0);return}
+    db.loans.push({id:Date.now(),code:v,ra:cur,out:Date.now(),due:Date.now()+db.cfg.prazo*36e5,in:null});
+    save();msg(`Emprestado: ${it.modelo} para ${nomeDe(cur)}`,1);render();return;
+  }
+  const u=db.users.find(u=>u.ra===v);
+  if(u){cur=u.ra;msg(`Usuário selecionado: ${u.nome}`,1);render();return}
+  msg('Código não cadastrado. Cadastre o equipamento ou o usuário.',0);
+}
+$('#scan').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();proc(e.target.value);e.target.value=''}});
+$('#clr').onclick=()=>{cur=null;render();$('#scan').focus()};
+document.addEventListener('click',e=>{if($('#bal').classList.contains('on')&&!e.target.closest('button,input,select,a'))$('#scan').focus()});
+$('#cam').onclick=async()=>{
+  if(!('BarcodeDetector' in window)){msg('Este navegador não lê pela câmera. Use o leitor USB ou o Chrome.',0);return}
+  try{
+    const v=$('#vid'),s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    v.srcObject=s;v.style.display='block';await v.play();
+    const d=new BarcodeDetector();
+    const loop=async()=>{
+      const r=await d.detect(v).catch(()=>[]);
+      if(r[0]){s.getTracks().forEach(t=>t.stop());v.style.display='none';proc(r[0].rawValue);return}
+      setTimeout(loop,300);
+    };loop();
+  }catch(e){msg('Não foi possível abrir a câmera. Verifique a permissão do navegador.',0)}
+};
+
+/* ---------- Telas ---------- */
+function render(){
+  const abertos=db.loans.filter(l=>!l.in),late=abertos.filter(l=>l.due<Date.now());
+  const disp=db.items.filter(i=>i.status==='Disponível'&&!aberto(i.code)).length;
+  $('#stats').innerHTML=`<div class="stat g"><b>${disp}</b><span>Disponíveis</span></div><div class="stat"><b>${abertos.length}</b><span>Emprestados</span></div><div class="stat r"><b>${late.length}</b><span>Atrasados</span></div><div class="stat"><b>${db.items.filter(i=>i.status!=='Disponível').length}</b><span>Manutenção ou extraviados</span></div>`;
+  const u=db.users.find(x=>x.ra===cur);
+  $('#who').innerHTML=u?`<b>${esc(u.nome)}</b> · ${esc(u.ra)} · ${esc(u.curso)}`:'Nenhum usuário selecionado';
+  $('#open').innerHTML='<tr><th>Equipamento</th><th>Usuário</th><th>Retirada</th><th>Devolver até</th><th></th></tr>'+(abertos.length?abertos.map(l=>{
+    const it=db.items.find(i=>i.code===l.code)||{modelo:l.code,tipo:''};const lt=l.due<Date.now();
+    return `<tr class="${lt?'late':''}"><td>${esc(it.tipo)} ${esc(it.modelo)}</td><td>${esc(nomeDe(l.ra))}</td><td>${fmt(l.out)}</td><td>${fmt(l.due)} ${lt?'<span class="tag l">Atrasado</span>':''}</td><td><button class="sm" data-ret="${esc(l.code)}">Devolver</button></td></tr>`}).join(''):'<tr><td colspan="5">Nenhum empréstimo em aberto.</td></tr>');
+  const f=($('#eq-f').value||'').toLowerCase();
+  $('#eqt').innerHTML='<tr><th>Código</th><th>Tipo</th><th>Modelo</th><th>Patrimônio</th><th>Estado</th><th>Situação</th><th></th></tr>'+(db.items.length?db.items.filter(i=>JSON.stringify(i).toLowerCase().includes(f)).map(i=>{
+    const s=statusDe(i);const c=s==='Disponível'?'d':s==='Emprestado'?'e':'l';
+    return `<tr><td>${esc(i.code)}</td><td>${esc(i.tipo)}</td><td>${esc(i.modelo)}</td><td>${esc(i.pat)}</td><td>${esc(i.estado)}</td><td><span class="tag ${c}">${s}</span></td><td><button class="sm sec" data-ed="${esc(i.code)}">Editar</button> ${s!=='Emprestado'?`<button class="sm sec" data-st="${esc(i.code)}">${i.status==='Disponível'?'Enviar à manutenção':'Disponibilizar'}</button> `:''}<button class="sm del" data-dl="${esc(i.code)}">Excluir</button></td></tr>`}).join(''):'<tr><td colspan="7">Nenhum equipamento cadastrado. Preencha o formulário acima.</td></tr>');
+  $('#ust').innerHTML='<tr><th>RA</th><th>Nome</th><th>Curso ou setor</th><th></th></tr>'+(db.users.length?db.users.map(x=>`<tr><td>${esc(x.ra)}</td><td>${esc(x.nome)}</td><td>${esc(x.curso)}</td><td><button class="sm sec" data-eu="${esc(x.ra)}">Editar</button> <button class="sm sec" data-pu="${esc(x.ra)}">Imprimir carteirinha</button> <button class="sm del" data-du="${esc(x.ra)}">Excluir</button></td></tr>`).join(''):'<tr><td colspan="4">Nenhum usuário cadastrado.</td></tr>');
+  $('#hit').innerHTML='<tr><th>Equipamento</th><th>Usuário</th><th>Retirada</th><th>Prazo</th><th>Devolução</th></tr>'+(db.loans.length?[...db.loans].reverse().map(l=>`<tr><td>${esc((db.items.find(i=>i.code===l.code)||{modelo:l.code}).modelo)}</td><td>${esc(nomeDe(l.ra))}</td><td>${fmt(l.out)}</td><td>${fmt(l.due)}</td><td>${l.in?fmt(l.in):'<span class="tag e">Em aberto</span>'}</td></tr>`).join(''):'<tr><td colspan="5">Nenhum empréstimo registrado ainda.</td></tr>');
+  $('#cp').value=db.cfg.prazo;$('#cb').value=db.cfg.bloq?'1':'0';
+}
+$('#eq-f').oninput=render;
+document.addEventListener('click',e=>{
+  const d=e.target.dataset;
+  if(d.ret){proc(d.ret)}
+  if(d.ed){const i=db.items.find(x=>x.code===d.ed);$('#ec').value=i.code;$('#et').value=i.tipo;$('#em').value=i.modelo;$('#ep').value=i.pat;$('#ee').value=i.estado;$('#ec').focus()}
+  if(d.st){const i=db.items.find(x=>x.code===d.st);i.status=i.status==='Disponível'?'Manutenção':'Disponível';save();render()}
+  if(d.dl&&confirm('Excluir este equipamento?')){db.items=db.items.filter(x=>x.code!==d.dl);save();render()}
+  if(d.eu){const x=db.users.find(u=>u.ra===d.eu);$('#ur').value=x.ra;$('#un').value=x.nome;$('#uc').value=x.curso}
+  if(d.du&&confirm('Excluir este usuário?')){db.users=db.users.filter(x=>x.ra!==d.du);save();render()}
+});
+
+/* ---------- Cadastros ---------- */
+$('#esv').onclick=()=>{
+  const code=$('#ec').value.trim(),modelo=$('#em').value.trim();
+  if(!code||!modelo){alert('Informe o código de barras e o modelo.');return}
+  const o={code,tipo:$('#et').value,modelo,pat:$('#ep').value.trim(),estado:$('#ee').value,status:'Disponível'};
+  const i=db.items.findIndex(x=>x.code===code);
+  if(i>=0){o.status=db.items[i].status;db.items[i]=o}else db.items.push(o);
+  save();['#ec','#em','#ep'].forEach(s=>$(s).value='');render();
+};
+$('#usv').onclick=()=>{
+  const ra=$('#ur').value.trim(),nome=$('#un').value.trim();
+  if(!ra||!nome){alert('Informe o RA e o nome.');return}
+  const o={ra,nome,curso:$('#uc').value.trim()};
+  const i=db.users.findIndex(x=>x.ra===ra);
+  if(i>=0)db.users[i]=o;else db.users.push(o);
+  save();['#ur','#un','#uc'].forEach(s=>$(s).value='');render();
+};
+
+/* ---------- Etiquetas ---------- */
+$('#prt').onclick=()=>{
+  if(!db.items.length){alert('Cadastre equipamentos antes de imprimir etiquetas.');return}
+  $('#labels').innerHTML=db.items.map((i,n)=>`<div class="lb"><svg id="b${n}"></svg><div>${esc(i.tipo)} ${esc(i.modelo)}${i.pat?' · Pat. '+esc(i.pat):''}</div></div>`).join('');
+  db.items.forEach((i,n)=>JsBarcode('#b'+n,i.code,{format:'CODE128',height:44,fontSize:13,margin:2}));
+  window.print();
+};
+
+/* ---------- Relatórios, regras, senha, backup ---------- */
+$('#csv').onclick=()=>{
+  const rows=[['Equipamento','Código','Usuário','RA','Retirada','Prazo','Devolução']].concat(db.loans.map(l=>[(db.items.find(i=>i.code===l.code)||{modelo:''}).modelo,l.code,nomeDe(l.ra),l.ra,fmt(l.out),fmt(l.due),l.in?fmt(l.in):'Em aberto']));
+  down('emprestimos.csv','\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv');
+};
+function down(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
+$('#csv2').onclick=()=>{db.cfg.prazo=Math.max(1,+$('#cp').value||4);db.cfg.bloq=$('#cb').value==='1';save();alert('Regras salvas.')};
+$('#npb').onclick=async()=>{const p=$('#np').value;if(p.length<6){alert('A senha precisa ter pelo menos 6 caracteres.');return}try{const j=await api('password',{method:'POST',body:JSON.stringify({password:p})});token=j.token;$('#np').value='';alert('Senha alterada.')}catch(e){alert('Não foi possível alterar a senha.')}};
+$('#bk').onclick=()=>down('backup-biblioteca-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db),'application/json');
+$('#rs').onclick=()=>$('#rf').click();
+$('#rf').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.items||!d.users||!d.loans)throw 0;if(confirm('Substituir todos os dados atuais pela cópia?')){d.cfg={prazo:+(d.cfg&&d.cfg.prazo)||4,bloq:!(d.cfg&&d.cfg.bloq===false)};db=d;save();render();alert('Cópia restaurada.')}}catch(x){alert('Arquivo de cópia inválido.')}};
+  r.readAsText(f);
+};
+
+/* ---------- Usuários: leitor e carteirinhas ---------- */
+function prevU(ra){
+  const s=$('#upv');
+  if(!ra){s.style.display='none';return}
+  try{JsBarcode(s,ra,{format:'CODE128',height:50,fontSize:14,margin:2});s.style.display='block'}catch(e){s.style.display='none'}
+}
+$('#ur').addEventListener('input',e=>prevU(e.target.value.trim()));
+$('#ur').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  e.preventDefault();
+  const ra=e.target.value.trim();if(!ra)return;
+  const x=db.users.find(u=>u.ra===ra);
+  if(x){$('#un').value=x.nome;$('#uc').value=x.curso}
+  prevU(ra);beep(1);$('#un').focus();
+});
+$('#ugen').onclick=()=>{
+  const ra=$('#ur').value.trim();
+  if(!ra){alert('Digite o RA ou a matrícula para gerar o código de barras.');return}
+  prevU(ra);$('#un').focus();
+};
+$('#usv').addEventListener('click',()=>setTimeout(()=>prevU($('#ur').value.trim()),0));
+$('#ucam').onclick=async()=>{
+  if(!('BarcodeDetector' in window)){alert('Este navegador não lê pela câmera. Use o leitor USB ou o Chrome.');return}
+  try{
+    const v=$('#vid2'),s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    v.srcObject=s;v.style.display='block';await v.play();
+    const d=new BarcodeDetector();
+    const loop=async()=>{
+      const r=await d.detect(v).catch(()=>[]);
+      if(r[0]){
+        s.getTracks().forEach(t=>t.stop());v.style.display='none';
+        $('#ur').value=r[0].rawValue;
+        $('#ur').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));return;
+      }
+      setTimeout(loop,300);
+    };loop();
+  }catch(e){alert('Não foi possível abrir a câmera. Verifique a permissão do navegador.')}
+};
+function printCards(list){
+  if(!list.length){alert('Cadastre usuários antes de imprimir carteirinhas.');return}
+  $('#labels').innerHTML=list.map((u,n)=>`<div class="lb"><b>${esc(u.nome)}</b><br>${esc(u.curso)}<svg id="c${n}"></svg></div>`).join('');
+  list.forEach((u,n)=>JsBarcode('#c'+n,u.ra,{format:'CODE128',height:44,fontSize:13,margin:2}));
+  window.print();
+}
+$('#uprt').onclick=()=>printCards(db.users);
+document.addEventListener('click',e=>{
+  const d=e.target.dataset;
+  if(d.pu)printCards(db.users.filter(u=>u.ra===d.pu));
+  if(d.eu)prevU(d.eu);
+});
+
+showLogin();
+</script>
+</body>
+</html>
